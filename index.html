@@ -1,0 +1,1264 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>لعبة الخلية السداسية - تفسير سورة الفاتحة</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;700;800;900&family=Amiri:wght@700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <style>
+    :root {
+      --red-team: #ef233c;
+      --red-dark: #b91c1c;
+      --red-glow: rgba(239, 35, 60, 0.65);
+      --green-team: #16db65;
+      --green-dark: #058c42;
+      --green-glow: rgba(22, 219, 101, 0.65);
+      --cell-bg: #121417;
+      --cell-hover: #1f242b;
+      --board-frame: #d1d5db;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'Cairo', sans-serif;
+      background: radial-gradient(circle at top, #1e293b 0%, #0f172a 60%, #020617 100%);
+      color: #f8fafc;
+      min-height: 100vh;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    .quran-font {
+      font-family: 'Amiri', serif;
+    }
+
+    /* شريط النتائج العلوي المستوحى من اللعبة الكلاسيكية */
+    .scoreboard-header {
+      background: linear-gradient(180deg, #e5e7eb 0%, #cbd5e1 100%);
+      border-bottom: 4px solid #64748b;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+      color: #0f172a;
+    }
+
+    .team-banner-red {
+      background: linear-gradient(135deg, #dc2626 0%, #ef4444 100%);
+      clip-path: polygon(0 0, 100% 0, 92% 100%, 0% 100%);
+      color: white;
+      box-shadow: inset 0 -3px 0 rgba(0,0,0,0.25);
+    }
+
+    .team-banner-green {
+      background: linear-gradient(225deg, #16a34a 0%, #22c55e 100%);
+      clip-path: polygon(0 0, 100% 0, 100% 100%, 8% 100%);
+      color: white;
+      box-shadow: inset 0 -3px 0 rgba(0,0,0,0.25);
+    }
+
+    /* إطار اللوحة السداسية */
+    .board-outer-frame {
+      background: linear-gradient(145deg, #e2e8f0, #94a3b8);
+      padding: 8px;
+      border-radius: 18px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65), inset 0 2px 4px rgba(255,255,255,0.8);
+      width: 100%;
+      max-width: 820px;
+      margin: 0 auto;
+    }
+
+    .board-arena {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: #1e293b;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 3px solid #475569;
+    }
+
+    /* حدود الألوان الأربعة حول الشبكة السداسية كما في الصورة المرفقة */
+    .border-top-red {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 14%;
+      background: linear-gradient(180deg, #dc2626 0%, #ef4444 100%);
+      clip-path: polygon(0 0, 100% 0, 88% 100%, 12% 100%);
+      z-index: 1;
+    }
+
+    .border-bottom-red {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 14%;
+      background: linear-gradient(0deg, #dc2626 0%, #ef4444 100%);
+      clip-path: polygon(12% 0, 88% 0, 100% 100%, 0 100%);
+      z-index: 1;
+    }
+
+    .border-right-green {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      right: 0;
+      width: 14%;
+      background: linear-gradient(270deg, #16a34a 0%, #22c55e 100%);
+      clip-path: polygon(100% 0, 100% 100%, 0 88%, 0 12%);
+      z-index: 2;
+    }
+
+    .border-left-green {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      width: 14%;
+      background: linear-gradient(90deg, #16a34a 0%, #22c55e 100%);
+      clip-path: polygon(0 0, 100% 12%, 100% 88%, 0 100%);
+      z-index: 2;
+    }
+
+    /* الخلايا السداسية SVG التفاعلية */
+    .hex-svg {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .hex-cell-group {
+      cursor: pointer;
+      transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .hex-cell-group:hover:not(.owned) .hex-polygon {
+      fill: #262b34;
+      stroke: #fbbf24;
+      stroke-width: 3.5;
+    }
+
+    .hex-polygon {
+      fill: #0f1115;
+      stroke: #f8fafc;
+      stroke-width: 2.6;
+      transition: fill 0.35s ease, stroke 0.3s ease, filter 0.35s ease;
+    }
+
+    .hex-cell-group.team-red .hex-polygon {
+      fill: url(#redGrad);
+      stroke: #fecaca;
+      stroke-width: 3;
+    }
+
+    .hex-cell-group.team-green .hex-polygon {
+      fill: url(#greenGrad);
+      stroke: #bbf7d0;
+      stroke-width: 3;
+    }
+
+    .hex-cell-group.winning-cell .hex-polygon {
+      stroke: #fde047;
+      stroke-width: 5.5;
+      animation: pulseWin 1s infinite alternate;
+    }
+
+    @keyframes pulseWin {
+      from {
+        filter: drop-shadow(0 0 6px #fde047);
+      }
+      to {
+        filter: drop-shadow(0 0 18px #facc15);
+      }
+    }
+
+    .hex-label {
+      fill: #ffffff;
+      font-family: 'Cairo', sans-serif;
+      font-weight: 800;
+      pointer-events: none;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.9);
+    }
+
+    .hex-icon {
+      pointer-events: none;
+      filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.8));
+    }
+
+    /* تأثير السهم الدال على الدور */
+    .turn-arrow {
+      transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), color 0.3s ease;
+    }
+
+    /* حركة نافذة السؤال */
+    .modal-backdrop {
+      background: rgba(2, 6, 23, 0.82);
+      backdrop-filter: blur(6px);
+      animation: fadeIn 0.2s ease-out;
+    }
+
+    .modal-card {
+      animation: popIn 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.9) translateY(15px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    /* قصاصات الاحتفال */
+    .confetti-piece {
+      position: fixed;
+      width: 10px;
+      height: 16px;
+      top: -20px;
+      z-index: 100;
+      animation: confettiFall linear forwards;
+    }
+
+    @keyframes confettiFall {
+      to {
+        transform: translateY(105vh) rotate(720deg);
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- الشريط العلوي للنتائج والتحكم بالدور -->
+  <header class="scoreboard-header w-full sticky top-0 z-30">
+    <div class="max-w-5xl mx-auto px-2 py-2 sm:py-2.5">
+      <div class="grid grid-cols-12 items-center gap-1 sm:gap-2">
+
+        <!-- الفريق الأول (الأحمر: من الأعلى إلى الأسفل) -->
+        <div id="redHeaderBox" class="col-span-4 team-banner-red rounded-r-xl px-3 py-1.5 sm:px-5 sm:py-2 flex items-center justify-between transition-all duration-300">
+          <div class="flex flex-col">
+            <span class="text-xs sm:text-sm font-bold opacity-90">الفريق الأحمر</span>
+            <span class="text-[10px] sm:text-xs font-semibold text-red-100">أعلى ↕ أسفل</span>
+          </div>
+          <div id="redScore" class="text-2xl sm:text-3xl font-black bg-black/25 px-3 py-0.5 rounded-lg">0</div>
+        </div>
+
+        <!-- مؤشر الدور والجولة في المنتصف -->
+        <div class="col-span-4 flex flex-col items-center justify-center text-center px-1">
+          <div class="flex items-center justify-center gap-2 sm:gap-3">
+            <button onclick="toggleTurn()" title="تبديل الدور يدوياً" class="flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-white px-2.5 py-1 sm:px-4 sm:py-1.5 rounded-full shadow-md transition active:scale-95 cursor-pointer">
+              <span class="text-[11px] sm:text-xs font-bold text-slate-300 hidden sm:inline">الدور:</span>
+              <i id="turnArrowIcon" class="fa-solid fa-arrow-right text-lg sm:text-xl text-red-500 turn-arrow"></i>
+              <span id="turnLabelText" class="text-xs sm:text-sm font-extrabold text-red-400">الأحمر</span>
+            </button>
+          </div>
+          <div class="text-[11px] sm:text-xs font-extrabold text-slate-700 mt-1">
+            الجولة <span id="roundNumber">1</span> • تفسير سورة الفاتحة
+          </div>
+        </div>
+
+        <!-- الفريق الثاني (الأخضر: من اليمين إلى اليسار) -->
+        <div id="greenHeaderBox" class="col-span-4 team-banner-green rounded-l-xl px-3 py-1.5 sm:px-5 sm:py-2 flex items-center justify-between transition-all duration-300">
+          <div id="greenScore" class="text-2xl sm:text-3xl font-black bg-black/25 px-3 py-0.5 rounded-lg">0</div>
+          <div class="flex flex-col text-left">
+            <span class="text-xs sm:text-sm font-bold opacity-90">الفريق الأخضر</span>
+            <span class="text-[10px] sm:text-xs font-semibold text-green-100">يمين ↔ يسار</span>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </header>
+
+  <!-- منطقة اللعب الرئيسية -->
+  <main class="flex-1 flex flex-col items-center justify-center px-3 py-3 sm:py-5 gap-3">
+
+    <!-- شريط التعليمات السريع -->
+    <div class="w-full max-w-[820px] flex flex-wrap items-center justify-between gap-2 bg-slate-800/80 border border-slate-700 rounded-xl px-3.5 py-2 text-xs sm:text-sm">
+      <div class="flex items-center gap-2 text-slate-200">
+        <i class="fa-solid fa-circle-info text-amber-400"></i>
+        <span>اختر خلية للإجابة: <strong class="text-red-400">الأحمر</strong> يصل الأعلى بالأسفل، و<strong class="text-green-400">الأخضر</strong> يصل اليمين باليسار.</span>
+      </div>
+      <div class="flex items-center gap-2 mr-auto">
+        <button onclick="openHelpModal()" class="bg-slate-700 hover:bg-slate-600 text-slate-100 px-3 py-1.5 rounded-lg font-bold transition flex items-center gap-1.5 cursor-pointer">
+          <i class="fa-solid fa-book-open text-amber-400"></i>
+          <span>شرح اللعبة</span>
+        </button>
+        <button onclick="resetGame(false)" class="bg-amber-500 hover:bg-amber-400 text-slate-950 px-3 py-1.5 rounded-lg font-extrabold transition flex items-center gap-1.5 shadow cursor-pointer">
+          <i class="fa-solid fa-rotate-right"></i>
+          <span>لوحة جديدة</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- اللوحة السداسية (5 × 5 = 25 خلية) -->
+    <div class="board-outer-frame">
+      <div class="board-arena">
+        <!-- الحدود الملونة المحيطة بالشبكة -->
+        <div class="border-top-red"></div>
+        <div class="border-bottom-red"></div>
+        <div class="border-right-green"></div>
+        <div class="border-left-green"></div>
+
+        <!-- شبكة الخلايا السداسية SVG -->
+        <svg id="hexBoardSvg" class="hex-svg" viewBox="0 0 800 600" preserveAspectRatio="xMidYMid meet">
+          <defs>
+            <linearGradient id="redGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#ef4444" />
+              <stop offset="100%" stop-color="#991b1b" />
+            </linearGradient>
+            <linearGradient id="greenGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#22c55e" />
+              <stop offset="100%" stop-color="#15803d" />
+            </linearGradient>
+          </defs>
+          <g id="hexCellsContainer"></g>
+        </svg>
+      </div>
+    </div>
+
+    <!-- دليل التصنيفات أسفل اللوحة -->
+    <div class="w-full max-w-[820px] grid grid-cols-3 sm:grid-cols-6 gap-2 text-center text-[11px] sm:text-xs">
+      <div class="bg-slate-800/70 border border-slate-700/80 rounded-lg py-1.5 px-2 flex items-center justify-center gap-1.5">
+        <span>⭐</span><span class="font-bold text-amber-300">فضائل السورة</span>
+      </div>
+      <div class="bg-slate-800/70 border border-slate-700/80 rounded-lg py-1.5 px-2 flex items-center justify-center gap-1.5">
+        <span>📖</span><span class="font-bold text-sky-300">معاني الكلمات</span>
+      </div>
+      <div class="bg-slate-800/70 border border-slate-700/80 rounded-lg py-1.5 px-2 flex items-center justify-center gap-1.5">
+        <span>💡</span><span class="font-bold text-emerald-300">فوائد وأحكام</span>
+      </div>
+      <div class="bg-slate-800/70 border border-slate-700/80 rounded-lg py-1.5 px-2 flex items-center justify-center gap-1.5">
+        <span>🕌</span><span class="font-bold text-purple-300">أسماء وصفات</span>
+      </div>
+      <div class="bg-slate-800/70 border border-slate-700/80 rounded-lg py-1.5 px-2 flex items-center justify-center gap-1.5">
+        <span>🤍</span><span class="font-bold text-rose-300">تأمل وتدبر</span>
+      </div>
+      <div class="bg-slate-800/70 border border-slate-700/80 rounded-lg py-1.5 px-2 flex items-center justify-center gap-1.5">
+        <span>❓</span><span class="font-bold text-orange-300">تحدي مفاجئ</span>
+      </div>
+    </div>
+  </main>
+
+  <!-- نافذة السؤال التفاعلية -->
+  <div id="questionModal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-5 modal-backdrop">
+    <div class="modal-card bg-slate-900 border-2 border-slate-600 rounded-2xl w-full max-w-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+
+      <!-- رأس نافذة السؤال -->
+      <div id="modalHeaderBar" class="px-5 py-3.5 flex items-center justify-between bg-slate-800 border-b border-slate-700">
+        <div class="flex items-center gap-2.5">
+          <span id="modalCategoryIcon" class="text-2xl">⭐</span>
+          <div>
+            <span id="modalCategoryName" class="text-sm sm:text-base font-extrabold text-amber-400 block">فضائل السورة</span>
+            <span id="modalActiveTeamBadge" class="text-xs font-bold px-2 py-0.5 rounded bg-red-600 text-white inline-block mt-0.5">دور الفريق الأحمر</span>
+          </div>
+        </div>
+        <button onclick="closeQuestionModal()" class="w-9 h-9 rounded-full bg-slate-700 hover:bg-slate-600 text-slate-200 flex items-center justify-center transition cursor-pointer" title="إغلاق">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <!-- جسم السؤال والخيارات -->
+      <div class="p-5 sm:p-6 overflow-y-auto space-y-5">
+        <div class="bg-slate-800/90 border border-slate-700 rounded-xl p-4 sm:p-5 text-center shadow-inner">
+          <p id="modalQuestionText" class="text-lg sm:text-2xl font-extrabold text-white leading-relaxed">
+            نص السؤال يظهر هنا...
+          </p>
+        </div>
+
+        <!-- الخيارات الأربعة -->
+        <div id="optionsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <!-- تُملأ ديناميكياً -->
+        </div>
+
+        <!-- رسالة التغذية الراجعة عند الإجابة -->
+        <div id="feedbackBanner" class="hidden rounded-xl p-3.5 text-center font-bold text-sm sm:text-base border">
+        </div>
+      </div>
+
+      <!-- تذييل التحكم الصفي (إظهار الإجابة أو منح الخلية يدوياً للمعلم/اللاعبين) -->
+      <div class="bg-slate-950/90 border-t border-slate-800 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+        <button id="revealAnswerBtn" onclick="revealCorrectAnswer()" class="bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/50 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5 cursor-pointer">
+          <i class="fa-solid fa-eye"></i>
+          <span>إظهار الإجابة</span>
+        </button>
+
+        <div class="flex items-center gap-2 mr-auto">
+          <span class="text-xs text-slate-400 hidden sm:inline">منح الخلية لـ:</span>
+          <button onclick="awardCellToTeam('red')" class="bg-red-600 hover:bg-red-500 text-white px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold shadow transition flex items-center gap-1.5 cursor-pointer">
+            <i class="fa-solid fa-check"></i>
+            <span>الأحمر</span>
+          </button>
+          <button onclick="awardCellToTeam('green')" class="bg-green-600 hover:bg-green-500 text-white px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold shadow transition flex items-center gap-1.5 cursor-pointer">
+            <i class="fa-solid fa-check"></i>
+            <span>الأخضر</span>
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- نافذة الفوز الاحتفالية -->
+  <div id="winModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop">
+    <div class="modal-card bg-slate-900 border-2 border-amber-400 rounded-3xl w-full max-w-md p-6 sm:p-8 text-center shadow-2xl space-y-5">
+      <div class="w-20 h-20 mx-auto rounded-full bg-amber-400/20 border-2 border-amber-400 flex items-center justify-center text-4xl text-amber-300 shadow-lg">
+        <i class="fa-solid fa-trophy"></i>
+      </div>
+      <div>
+        <span class="text-xs font-extrabold uppercase tracking-wider text-amber-400">اكتمل المسار المتصل!</span>
+        <h2 id="winnerTitleText" class="text-3xl sm:text-4xl font-black text-white mt-1">فاز الفريق الأحمر!</h2>
+        <p id="winnerSubtitleText" class="text-slate-300 text-sm sm:text-base mt-2">
+          نجح في توصيل المسار بنجاح وإتقان أسئلة تفسير سورة الفاتحة.
+        </p>
+      </div>
+      <div class="flex flex-col sm:flex-row gap-3 pt-2">
+        <button onclick="closeWinModal()" class="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-200 py-3 rounded-xl font-bold transition cursor-pointer">
+          معاينة اللوحة
+        </button>
+        <button onclick="resetGame(true)" class="flex-1 bg-amber-500 hover:bg-amber-400 text-slate-950 py-3 rounded-xl font-black shadow-lg transition cursor-pointer">
+          جولة جديدة
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- نافذة شرح اللعبة -->
+  <div id="helpModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop">
+    <div class="modal-card bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-lg p-6 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <h3 class="text-xl font-black text-amber-400 flex items-center gap-2">
+          <i class="fa-solid fa-gamepad"></i>
+          <span>طريقة اللعب والقوانين</span>
+        </h3>
+        <button onclick="closeHelpModal()" class="text-slate-400 hover:text-white text-xl cursor-pointer">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <ul class="space-y-3 text-sm sm:text-base text-slate-200 leading-relaxed">
+        <li class="flex items-start gap-2.5">
+          <span class="w-6 h-6 rounded-full bg-red-600 text-white font-bold flex items-center justify-center shrink-0 mt-0.5">1</span>
+          <span><strong>الفريق الأحمر:</strong> يسعى لتكوين جسر متصل من الخلايا الحمراء من <strong class="text-red-400">الحد العلوي إلى الحد السفلي</strong>.</span>
+        </li>
+        <li class="flex items-start gap-2.5">
+          <span class="w-6 h-6 rounded-full bg-green-600 text-white font-bold flex items-center justify-center shrink-0 mt-0.5">2</span>
+          <span><strong>الفريق الأخضر:</strong> يسعى لتكوين جسر متصل من الخلايا الخضراء من <strong class="text-green-400">الحد الأيمن إلى الحد الأيسر</strong>.</span>
+        </li>
+        <li class="flex items-start gap-2.5">
+          <span class="w-6 h-6 rounded-full bg-amber-500 text-slate-950 font-bold flex items-center justify-center shrink-0 mt-0.5">3</span>
+          <span>عند اختيار خلية يظهر سؤال من درس <strong>تفسير سورة الفاتحة</strong>. الإجابة الصحيحة تمنح الخلية للفريق، وإذا أخطأ ينتقل الدور للفريق المنافس لفرصة الإجابة.</span>
+        </li>
+      </ul>
+      <div class="pt-2 text-left">
+        <button onclick="closeHelpModal()" class="bg-amber-500 hover:bg-amber-400 text-slate-950 px-6 py-2 rounded-xl font-extrabold cursor-pointer">
+          فهمت، لنبدأ!
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // بنك الأسئلة الشامل (25 سؤالاً من درس تفسير سورة الفاتحة)
+    const QUESTIONS_BANK = [
+      {
+        category: "فضائل السورة",
+        icon: "⭐",
+        question: "ما نوع سورة الفاتحة من حيث النزول، وكم عدد آياتها؟",
+        options: [
+          "مكية، وعدد آياتها 7 آيات",
+          "مدنية، وعدد آياتها 7 آيات",
+          "مكية، وعدد آياتها 6 آيات",
+          "مدنية، وعدد آياتها 8 آيات"
+        ],
+        correctIndex: 0
+      },
+      {
+        category: "فضائل السورة",
+        icon: "⭐",
+        question: "ما الذي يميز سورة الفاتحة من حيث ترتيب النزول الكامل؟",
+        options: [
+          "آخر سورة نزلت كاملة",
+          "أول سورة نزلت كاملة",
+          "نزلت مفرقة على ثلاث سنوات",
+          "نزلت في غزوة بدر"
+        ],
+        correctIndex: 1
+      },
+      {
+        category: "فضائل السورة",
+        icon: "⭐",
+        question: "في حديث ابن عباس رضي الله عنهما، بماذا بشّر الملك النبي ﷺ؟",
+        options: [
+          "بنورين: فاتحة الكتاب وخواتيم سورة البقرة",
+          "بفتح مكة ودخول الناس في دين الله",
+          "بسورة الكوثر وسورة الإخلاص",
+          "بمفاتيح خزائن الأرض"
+        ],
+        correctIndex: 0
+      },
+      {
+        category: "فضائل السورة",
+        icon: "⭐",
+        question: "ما الفائدة العلاجية التي دلّ عليها حديث أبي سعيد الخدري رضي الله عنه في سورة الفاتحة؟",
+        options: [
+          "أنها تقي من العطش في السفر",
+          "أنها رقية شافية بإذن الله",
+          "أنها تزيد في الرزق والمال",
+          "أنها تحفظ من الغرق"
+        ],
+        correctIndex: 1
+      },
+      {
+        category: "فوائد وأحكام",
+        icon: "💡",
+        question: "ماذا وصف النبي ﷺ صلاة من لم يقرأ فيها بأم القرآن؟",
+        options: [
+          "بأنها مكروهة مع الصحة",
+          "بأنها خداج أي غير تمام",
+          "بأنها نافلة مطلقة",
+          "بأنها تجزئ في السفر فقط"
+        ],
+        correctIndex: 1
+      },
+      {
+        category: "فضائل السورة",
+        icon: "⭐",
+        question: "في الحديث القدسي «قسمت الصلاة بيني وبين عبدي نصفين»، ماذا يقول الله إذا قال العبد: الحمد لله رب العالمين؟",
+        options: [
+          "أثنى عليّ عبدي",
+          "مجدني عبدي",
+          "حمدني عبدي",
+          "هذا لعبدي ولعبدي ما سأل"
+        ],
+        correctIndex: 2
+      },
+      {
+        category: "فضائل السورة",
+        icon: "⭐",
+        question: "ماذا يقول الله تعالى في الحديث القدسي إذا قال العبد: مالك يوم الدين؟",
+        options: [
+          "مجدني عبدي، وقال مرة: فوّض إليّ عبدي",
+          "حمدني عبدي وشكرني",
+          "أثنى عليّ عبدي",
+          "استعان بي عبدي فأعنته"
+        ],
+        correctIndex: 0
+      },
+      {
+        category: "معاني الكلمات",
+        icon: "📖",
+        question: "ما معنى قوله تعالى: ﴿الصِّرَاطَ الْمُسْتَقِيمَ﴾؟",
+        options: [
+          "الطريق الواضح الموصل إلى الله تعالى وإلى جنته",
+          "طريق التجارة والسفر الآمن",
+          "الصبر عند الشدائد والمحن",
+          "الاجتهاد في طلب الرزق"
+        ],
+        correctIndex: 0
+      },
+      {
+        category: "معاني الكلمات",
+        icon: "📖",
+        question: "من هم ﴿الْمَغْضُوبِ عَلَيْهِمْ﴾ المذكورون في سورة الفاتحة؟",
+        options: [
+          "الذين عبدوا الله على جهل دون علم",
+          "الذين عرفوا الحق ولم يتبعوه",
+          "الذين نسوا أذكار الصباح والمساء",
+          "الذين أخطأوا دون قصد"
+        ],
+        correctIndex: 1
+      },
+      {
+        category: "معاني الكلمات",
+        icon: "📖",
+        question: "من هم ﴿الضَّالِّينَ﴾ المذكورون في سورة الفاتحة؟",
+        options: [
+          "الذين عرفوا الحق وعاندوه",
+          "الذين تركوا الحق بسبب جهلهم وتفريطهم في طلبه",
+          "الذين تاهوا في الصحراء",
+          "الذين أطاعوا الرسل واتبعوهم"
+        ],
+        correctIndex: 1
+      },
+      {
+        category: "أسماء وصفات",
+        icon: "🕌",
+        question: "ما معنى كلمة (الرب) في اللغة إذا وردت مطلقة دون إضافة؟",
+        options: [
+          "يُقصد بها الخالق عز وجل؛ السيد والمربي والمالك",
+          "يُقصد بها صاحب المنزل فقط",
+          "يُقصد بها الحاكم العادل",
+          "يُقصد بها المعلم في المدرسة"
+        ],
+        correctIndex: 0
+      },
+      {
+        category: "أسماء وصفات",
+        icon: "🕌",
+        question: "ما الفرق بين اسمي الله ﴿الرَّحْمَنِ﴾ و﴿الرَّحِيمِ﴾؟",
+        options: [
+          "الرحمن ذو الرحمة الواسعة لجميع خلقه في الدنيا، والرحيم ذو رحمة خاصة بالمؤمنين في الآخرة",
+          "الرحمن خاص بالمؤمنين، والرحيم عام لجميع الخلق",
+          "كلاهما بمعنى واحد دون أي فرق",
+          "الرحمن للأنبياء فقط، والرحيم للملائكة"
+        ],
+        correctIndex: 0
+      },
+      {
+        category: "أسماء وصفات",
+        icon: "🕌",
+        question: "ما الدليل من القرآن على اختصاص المؤمنين برحمة الله في اسم (الرحيم)؟",
+        options: [
+          "قوله تعالى: ﴿وَكَانَ بِالْمُؤْمِنِينَ رَحِيمًا﴾",
+          "قوله تعالى: ﴿وَرَحْمَتِي وَسِعَتْ كُلَّ شَيْءٍ﴾",
+          "قوله تعالى: ﴿إِنَّ اللَّهَ غَفُورٌ رَحِيمٌ﴾",
+          "قوله تعالى: ﴿رَبِّ اغْفِرْ وَارْحَمْ﴾"
+        ],
+        correctIndex: 0
+      },
+      {
+        category: "أسماء وصفات",
+        icon: "🕌",
+        question: "ما الأثر القلبي للإيمان باسم الله (الهادي)؟",
+        options: [
+          "الاعتقاد الجازم بأن الهداية نعمة من الله",
+          "الاعتماد على الذكاء الشخصي فقط",
+          "الخوف من السفر ليلاً",
+          "الإكثار من الصيام في الصيف"
+        ],
+        correctIndex: 0
+      },
+      {
+        category: "أسماء وصفات",
+        icon: "🕌",
+        question: "ما الأثر العملي على الجوارح للإيمان باسم الله (الهادي)؟",
+        options: [
+          "كثرة طلب الهداية منه تعالى بالدعاء",
+          "الانعزال عن الناس تماماً",
+          "ترك العمل والتواكل",
+          "تأخير الصلاة عن وقتها"
+        ],
+        correctIndex: 0
+      },
+      {
+        category: "فوائد وأحكام",
+        icon: "💡",
+        question: "ما المقصود بصيغة الأمر في قوله تعالى: ﴿اهْدِنَا﴾؟",
+        options: [
+          "الالتماس والدعاء؛ لأنه طلب من المخلوق إلى الخالق سبحانه",
+          "الإلزام والوجوب الحقيقي",
+          "التعجب والاستفهام",
+          "التهديد والوعيد"
+        ],
+        correctIndex: 0
+      },
+      {
+        category: "تأمل وتدبر",
+        icon: "🤍",
+        question: "ما الاسم الذي سُمّي به يوم القيامة في سورة الفاتحة؟",
+        options: [
+          "يوم الدين",
+          "يوم التغابن",
+          "يوم الفصل",
+          "يوم الخلود"
+        ],
+        correctIndex: 0
+      },
+      {
+        category: "تأمل وتدبر",
+        icon: "🤍",
+        question: "ما الركنان اللذان يتضمنهما لفظ (العبادة)؟",
+        options: [
+          "كمال الذل لله سبحانه مع كمال الحب",
+          "القيام والقعود في الصلاة فقط",
+          "الصيام والصدقة فقط",
+          "الخوف دون رجاء أو محبة"
+        ],
+        correctIndex: 0
+      },
+      {
+        category: "فوائد وأحكام",
+        icon: "💡",
+        question: "لماذا جمع الله تعالى بين العبادة والاستعانة في قوله ﴿إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ﴾؟",
+        options: [
+          "لأنه لا قيام بالعبادة على الوجه الأكمل إلا بمعونة الله",
+          "لأن الاستعانة أهم من العبادة",
+          "لأن العبادة خاصة بالليل والاستعانة بالنهار",
+          "للترادف اللفظي فقط"
+        ],
+        correctIndex: 0
+      },
+      {
+        category: "تحدي مفاجئ",
+        icon: "❓",
+        question: "ما الكتاب الذي ألّفه ابن القيم رحمه الله في تفسير سورة الفاتحة وشرح آية ﴿إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ﴾؟",
+        options: [
+          "مدارج السالكين بين منازل إياك نعبد وإياك نستعين",
+          "زاد المعاد في هدي خير العباد",
+          "الوابل الصيب من الكلم الطيب",
+          "الداء والدواء"
+        ],
+        correctIndex: 0
+      },
+      {
+        category: "تحدي مفاجئ",
+        icon: "❓",
+        question: "ما الآية التي قال عنها بعض السلف إنها «سرّ الفاتحة»؟",
+        options: [
+          "قوله تعالى: ﴿إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ﴾",
+          "قوله تعالى: ﴿الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ﴾",
+          "قوله تعالى: ﴿مَالِكِ يَوْمِ الدِّينِ﴾",
+          "قوله تعالى: ﴿اهْدِنَا الصِّرَاطَ الْمُسْتَقِيمَ﴾"
+        ],
+        correctIndex: 0
+      },
+      {
+        category: "تأمل وتدبر",
+        icon: "🤍",
+        question: "من العبادات القلبية التي تدعو إليها سورة الفاتحة ويجب صرفها لله وحده:",
+        options: [
+          "الإخلاص والتوكل والرجاء والمحبة",
+          "الرياء والسمعة والعجب",
+          "التوكل على الأسباب المادية وحدها",
+          "القنوط من رحمة الله"
+        ],
+        correctIndex: 0
+      },
+      {
+        category: "معاني الكلمات",
+        icon: "📖",
+        question: "ما معنى قوله تعالى: ﴿إِيَّاكَ نَسْتَعِينُ﴾؟",
+        options: [
+          "نطلب العون والتوفيق منك وحدك دون سواك",
+          "نستغيث بالناس في الشدائد",
+          "نعتمد على قوتنا وقدرتنا",
+          "نطلب المال والجاه فقط"
+        ],
+        correctIndex: 0
+      },
+      {
+        category: "تحدي مفاجئ",
+        icon: "❓",
+        question: "أي من الأسماء التالية يُعد من أسماء سورة الفاتحة الواردة في الدرس؟",
+        options: [
+          "أم القرآن وفاتحة الكتاب",
+          "سنام القرآن وعروس القرآن",
+          "المعوذة الأولى",
+          "سورة التوحيد"
+        ],
+        correctIndex: 0
+      },
+      {
+        category: "تأمل وتدبر",
+        icon: "🤍",
+        question: "ما الموضوعان الرئيسيان اللذان انقسمت إليهما سورة الفاتحة في الحديث القدسي؟",
+        options: [
+          "ثناء وتمجيد لله في النصف الأول، ودعاء وسؤال للعبد في النصف الثاني",
+          "قصص الأنبياء في النصف الأول، وأحكام المواريث في النصف الثاني",
+          "أحكام الصيام في النصف الأول، وأحكام الحج في النصف الثاني",
+          "وصف الجنة في النصف الأول، ووصف النار في النصف الثاني"
+        ],
+        correctIndex: 0
+      }
+    ];
+
+    // حالة اللعبة
+    const ROWS = 5;
+    const COLS = 5;
+    let boardCells = []; // مصفوفة من 25 خلية
+    let currentTurn = 'red'; // 'red' أو 'green'
+    let redScore = 0;
+    let greenScore = 0;
+    let roundNumber = 1;
+    let activeCellIndex = null;
+    let gameOver = false;
+    let winningPathIndices = [];
+
+    // تهيئة اللعبة عند التحميل
+    window.onload = () => {
+      initBoard();
+      updateHeaderUI();
+    };
+
+    // خلط المصفوفة عشوائياً (Fisher-Yates)
+    function shuffleArray(array) {
+      const arr = [...array];
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    // بناء الشبكة السداسية (5 × 5) بنفس تداخل الخلايا في الصورة المرفقة
+    function initBoard() {
+      const container = document.getElementById('hexCellsContainer');
+      container.innerHTML = '';
+      boardCells = [];
+      winningPathIndices = [];
+      gameOver = false;
+
+      const shuffledQuestions = shuffleArray(QUESTIONS_BANK);
+
+      // أبعاد السداسي المسطح الرأس (Flat-topped Hexagon) ليتطابق مع الصورة المرفقة:
+      // الأعمدة الفردية (1 و 3) مزاحة للأسفل بنصف ارتفاع الخلية، والأعمدة الزوجية (0، 2، 4) مرتفعة
+      const hexRadius = 56; // نصف القطر من المركز للرأس
+      const hexWidth = hexRadius * 2; // 112
+      const hexHeight = Math.sqrt(3) * hexRadius; // ~97
+      const colStepX = hexRadius * 1.5; // 84
+      const rowStepY = hexHeight; // 97
+
+      // توسيط الشبكة داخل viewBox (800 × 600)
+      const totalGridWidth = (COLS - 1) * colStepX + hexWidth;
+      const startX = (800 - totalGridWidth) / 2 + hexRadius;
+      const totalGridHeight = (ROWS - 1) * rowStepY + hexHeight + (hexHeight / 2);
+      const startY = (600 - totalGridHeight) / 2 + (hexHeight / 2);
+
+      let qIndex = 0;
+
+      // ملاحظة: في RTL العمود 0 يكون أقصى اليمين والعمود 4 أقصى اليسار
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const index = r * COLS + c;
+          // عكس إحداثي X ليكون العمود 0 يميناً والعمود 4 يساراً
+          const visualCol = (COLS - 1) - c;
+          const cx = startX + visualCol * colStepX;
+          // إزاحة الأعمدة ذات الفهرس الفردي للأسفل لتتداخل الخلايا بإحكام
+          const offsetY = (c % 2 === 1) ? (hexHeight / 2) : 0;
+          const cy = startY + r * rowStepY + offsetY;
+
+          const questionObj = shuffledQuestions[qIndex++];
+
+          const cellData = {
+            index,
+            row: r,
+            col: c,
+            cx,
+            cy,
+            owner: null, // null | 'red' | 'green'
+            questionData: questionObj
+          };
+          boardCells.push(cellData);
+
+          // إنشاء عنصر السداسي في SVG
+          const group = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+          group.setAttribute('class', 'hex-cell-group');
+          group.setAttribute('id', `hex-cell-${index}`);
+          group.addEventListener('click', () => handleCellClick(index));
+
+          // حساب رؤوس السداسي الـ 6 (Flat-topped)
+          const points = [];
+          for (let i = 0; i < 6; i++) {
+            const angleRad = (Math.PI / 180) * (60 * i);
+            const px = cx + hexRadius * Math.cos(angleRad);
+            const py = cy + hexRadius * Math.sin(angleRad);
+            points.push(`${px.toFixed(1)},${py.toFixed(1)}`);
+          }
+
+          const polygon = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+          polygon.setAttribute('points', points.join(' '));
+          polygon.setAttribute('class', 'hex-polygon');
+          group.appendChild(polygon);
+
+          // أيقونة التصنيف
+          const iconText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+          iconText.setAttribute('x', cx);
+          iconText.setAttribute('y', cy - 8);
+          iconText.setAttribute('text-anchor', 'middle');
+          iconText.setAttribute('dominant-baseline', 'middle');
+          iconText.setAttribute('font-size', questionObj.icon === '❓' ? '28' : '22');
+          iconText.setAttribute('class', 'hex-icon');
+          iconText.textContent = questionObj.icon;
+          group.appendChild(iconText);
+
+          // اسم التصنيف (سطر أو سطرين حسب الطول)
+          const catWords = questionObj.category.split(' ');
+          if (catWords.length === 2 && questionObj.category !== 'تحدي مفاجئ') {
+            const label1 = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+            label1.setAttribute('x', cx);
+            label1.setAttribute('y', cy + 14);
+            label1.setAttribute('text-anchor', 'middle');
+            label1.setAttribute('font-size', '12.5');
+            label1.setAttribute('class', 'hex-label');
+            label1.textContent = catWords[0];
+            group.appendChild(label1);
+
+            const label2 = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+            label2.setAttribute('x', cx);
+            label2.setAttribute('y', cy + 28);
+            label2.setAttribute('text-anchor', 'middle');
+            label2.setAttribute('font-size', '12.5');
+            label2.setAttribute('class', 'hex-label');
+            label2.textContent = catWords[1];
+            group.appendChild(label2);
+          } else {
+            const label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+            label.setAttribute('x', cx);
+            label.setAttribute('y', cy + 20);
+            label.setAttribute('text-anchor', 'middle');
+            label.setAttribute('font-size', questionObj.category === 'تحدي مفاجئ' ? '14' : '13');
+            label.setAttribute('class', 'hex-label');
+            label.textContent = questionObj.category === 'تحدي مفاجئ' ? '؟؟؟' : questionObj.category;
+            group.appendChild(label);
+          }
+
+          container.appendChild(group);
+        }
+      }
+    }
+
+    // تحديث واجهة الشريط العلوي (النقاط ومؤشر الدور)
+    function updateHeaderUI() {
+      document.getElementById('redScore').textContent = redScore;
+      document.getElementById('greenScore').textContent = greenScore;
+      document.getElementById('roundNumber').textContent = roundNumber;
+
+      const arrow = document.getElementById('turnArrowIcon');
+      const label = document.getElementById('turnLabelText');
+      const redBox = document.getElementById('redHeaderBox');
+      const greenBox = document.getElementById('greenHeaderBox');
+
+      if (currentTurn === 'red') {
+        arrow.className = 'fa-solid fa-arrow-right text-lg sm:text-xl text-red-500 turn-arrow';
+        label.textContent = 'الأحمر';
+        label.className = 'text-xs sm:text-sm font-extrabold text-red-400';
+        redBox.style.filter = 'brightness(1.12)';
+        greenBox.style.filter = 'brightness(0.82)';
+      } else {
+        arrow.className = 'fa-solid fa-arrow-left text-lg sm:text-xl text-green-400 turn-arrow';
+        label.textContent = 'الأخضر';
+        label.className = 'text-xs sm:text-sm font-extrabold text-green-400';
+        greenBox.style.filter = 'brightness(1.12)';
+        redBox.style.filter = 'brightness(0.82)';
+      }
+    }
+
+    // تبديل الدور يدوياً أو تلقائياً
+    function toggleTurn() {
+      currentTurn = currentTurn === 'red' ? 'green' : 'red';
+      updateHeaderUI();
+      updateModalTurnBadge();
+    }
+
+    function updateModalTurnBadge() {
+      const badge = document.getElementById('modalActiveTeamBadge');
+      if (!badge) return;
+      if (currentTurn === 'red') {
+        badge.textContent = 'دور الفريق الأحمر';
+        badge.className = 'text-xs font-bold px-2.5 py-0.5 rounded bg-red-600 text-white inline-block mt-0.5';
+      } else {
+        badge.textContent = 'دور الفريق الأخضر';
+        badge.className = 'text-xs font-bold px-2.5 py-0.5 rounded bg-green-600 text-white inline-block mt-0.5';
+      }
+    }
+
+    // النقر على خلية في اللوحة
+    function handleCellClick(index) {
+      if (gameOver) return;
+      const cell = boardCells[index];
+      if (cell.owner !== null) return; // الخلية مملوكة مسبقاً
+
+      activeCellIndex = index;
+      openQuestionModal(cell);
+    }
+
+    // فتح نافذة السؤال
+    function openQuestionModal(cell) {
+      const q = cell.questionData;
+      document.getElementById('modalCategoryIcon').textContent = q.icon;
+      document.getElementById('modalCategoryName').textContent = q.category;
+      document.getElementById('modalQuestionText').textContent = q.question;
+      updateModalTurnBadge();
+
+      const feedback = document.getElementById('feedbackBanner');
+      feedback.classList.add('hidden');
+      feedback.textContent = '';
+
+      // خلط ترتيب الخيارات مع الحفاظ على تتبع الإجابة الصحيحة
+      const indexedOptions = q.options.map((opt, idx) => ({
+        text: opt,
+        isCorrect: idx === q.correctIndex
+      }));
+      const shuffledOptions = shuffleArray(indexedOptions);
+
+      const optionsGrid = document.getElementById('optionsGrid');
+      optionsGrid.innerHTML = '';
+
+      const letters = ['أ', 'ب', 'ج', 'د'];
+      shuffledOptions.forEach((optObj, i) => {
+        const btn = document.createElement('button');
+        btn.className = 'option-btn text-right bg-slate-800 hover:bg-slate-700 border-2 border-slate-600 rounded-xl p-3.5 sm:p-4 text-sm sm:text-base font-bold text-slate-100 transition flex items-center gap-3 cursor-pointer';
+        btn.dataset.correct = optObj.isCorrect ? 'true' : 'false';
+        btn.innerHTML = `
+          <span class="w-8 h-8 rounded-lg bg-slate-700 text-amber-400 font-black flex items-center justify-center shrink-0">${letters[i]}</span>
+          <span class="leading-snug">${optObj.text}</span>
+        `;
+        btn.addEventListener('click', () => handleOptionSelect(btn, optObj.isCorrect));
+        optionsGrid.appendChild(btn);
+      });
+
+      const modal = document.getElementById('questionModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeQuestionModal() {
+      const modal = document.getElementById('questionModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      activeCellIndex = null;
+    }
+
+    // معالجة اختيار أحد الخيارات
+    function handleOptionSelect(selectedBtn, isCorrect) {
+      const allBtns = document.querySelectorAll('.option-btn');
+      const feedback = document.getElementById('feedbackBanner');
+
+      if (isCorrect) {
+        // تعطيل الأزرار وتلوين الصحيح
+        allBtns.forEach(b => b.disabled = true);
+        selectedBtn.classList.remove('bg-slate-800', 'border-slate-600');
+        selectedBtn.classList.add('bg-emerald-600/30', 'border-emerald-400', 'text-white');
+
+        const teamName = currentTurn === 'red' ? 'الفريق الأحمر' : 'الفريق الأخضر';
+        feedback.textContent = `إجابة صحيحة! أحسنت، تُمنح الخلية لـ ${teamName}`;
+        feedback.className = 'rounded-xl p-3.5 text-center font-extrabold text-sm sm:text-base border bg-emerald-950/80 border-emerald-500 text-emerald-300 block';
+
+        // منح الخلية للفريق الحالي تلقائياً بعد لحظة قصيرة
+        setTimeout(() => {
+          awardCellToTeam(currentTurn);
+        }, 950);
+      } else {
+        // إجابة خاطئة: تمييز الخيار بالخطأ ونقل الدور للفريق الآخر لفرصة السرقة
+        selectedBtn.disabled = true;
+        selectedBtn.classList.remove('bg-slate-800', 'border-slate-600');
+        selectedBtn.classList.add('bg-rose-900/40', 'border-rose-500', 'text-rose-200', 'opacity-75');
+
+        toggleTurn();
+        const nextTeamName = currentTurn === 'red' ? 'الفريق الأحمر' : 'الفريق الأخضر';
+        feedback.textContent = `إجابة خاطئة! انتقل الدور الآن إلى ${nextTeamName} لفرصة الإجابة.`;
+        feedback.className = 'rounded-xl p-3.5 text-center font-extrabold text-sm sm:text-base border bg-rose-950/80 border-rose-500 text-rose-300 block';
+      }
+    }
+
+    // إظهار الإجابة الصحيحة للمعلم
+    function revealCorrectAnswer() {
+      const allBtns = document.querySelectorAll('.option-btn');
+      allBtns.forEach(btn => {
+        if (btn.dataset.correct === 'true') {
+          btn.classList.remove('bg-slate-800', 'border-slate-600');
+          btn.classList.add('bg-amber-500/30', 'border-amber-400', 'text-amber-200');
+        }
+      });
+    }
+
+    // منح الخلية لفريق محدد وتحديث النقاط والتحقق من الفوز
+    function awardCellToTeam(team) {
+      if (activeCellIndex === null) return;
+      const cell = boardCells[activeCellIndex];
+      cell.owner = team;
+
+      const groupEl = document.getElementById(`hex-cell-${activeCellIndex}`);
+      groupEl.classList.add('owned', `team-${team}`);
+
+      if (team === 'red') {
+        redScore++;
+      } else {
+        greenScore++;
+      }
+
+      closeQuestionModal();
+
+      // التحقق من اكتمال المسار الفائز باستخدام BFS
+      const winPath = checkWinningPath(team);
+      if (winPath) {
+        gameOver = true;
+        winningPathIndices = winPath;
+        highlightWinningCells(winPath);
+        updateHeaderUI();
+        setTimeout(() => showWinModal(team), 650);
+        return;
+      }
+
+      // تبديل الدور للجولة التالية
+      currentTurn = team === 'red' ? 'green' : 'red';
+      updateHeaderUI();
+    }
+
+    // خوارزمية BFS لإيجاد الجيران في الشبكة السداسية ذات الأعمدة المتداخلة
+    function getHexNeighbors(row, col) {
+      const neighbors = [];
+      // الجيران الرأسيون دائماً
+      neighbors.push([row - 1, col]);
+      neighbors.push([row + 1, col]);
+
+      // الجيران الأفقيون والقطريون حسب إزاحة العمود (الزوجي مرتفع، الفردي منخفض)
+      if (col % 2 === 0) {
+        neighbors.push([row - 1, col - 1]);
+        neighbors.push([row, col - 1]);
+        neighbors.push([row - 1, col + 1]);
+        neighbors.push([row, col + 1]);
+      } else {
+        neighbors.push([row, col - 1]);
+        neighbors.push([row + 1, col - 1]);
+        neighbors.push([row, col + 1]);
+        neighbors.push([row + 1, col + 1]);
+      }
+
+      return neighbors.filter(([r, c]) => r >= 0 && r < ROWS && c >= 0 && c < COLS);
+    }
+
+    // التحقق من اكتمال مسار متصل للفريق الأحمر (صف 0 إلى صف 4) أو الأخضر (عمود 0 إلى عمود 4)
+    function checkWinningPath(team) {
+      const visited = new Set();
+      const parentMap = new Map();
+      const queue = [];
+
+      // نقاط البداية
+      for (let i = 0; i < boardCells.length; i++) {
+        const cell = boardCells[i];
+        if (cell.owner !== team) continue;
+
+        if (team === 'red' && cell.row === 0) {
+          queue.push(cell.index);
+          visited.add(cell.index);
+          parentMap.set(cell.index, null);
+        } else if (team === 'green' && cell.col === 0) {
+          queue.push(cell.index);
+          visited.add(cell.index);
+          parentMap.set(cell.index, null);
+        }
+      }
+
+      while (queue.length > 0) {
+        const currIdx = queue.shift();
+        const currCell = boardCells[currIdx];
+
+        // شرط الوصول للضفة المقابلة
+        const reachedGoal = (team === 'red' && currCell.row === ROWS - 1) ||
+                            (team === 'green' && currCell.col === COLS - 1);
+
+        if (reachedGoal) {
+          // استرجاع المسار الفائز
+          const path = [];
+          let trace = currIdx;
+          while (trace !== null) {
+            path.push(trace);
+            trace = parentMap.get(trace);
+          }
+          return path;
+        }
+
+        const neighbors = getHexNeighbors(currCell.row, currCell.col);
+        for (const [nr, nc] of neighbors) {
+          const nIdx = nr * COLS + nc;
+          if (!visited.has(nIdx) && boardCells[nIdx].owner === team) {
+            visited.add(nIdx);
+            parentMap.set(nIdx, currIdx);
+            queue.push(nIdx);
+          }
+        }
+      }
+
+      return null;
+    }
+
+    // تمييز الخلايا الفائزة بتوهج ذهبي
+    function highlightWinningCells(pathIndices) {
+      pathIndices.forEach(idx => {
+        const el = document.getElementById(`hex-cell-${idx}`);
+        if (el) el.classList.add('winning-cell');
+      });
+    }
+
+    // عرض نافذة الفوز وإطلاق قصاصات الاحتفال
+    function showWinModal(team) {
+      const title = document.getElementById('winnerTitleText');
+      const subtitle = document.getElementById('winnerSubtitleText');
+
+      if (team === 'red') {
+        title.textContent = 'فاز الفريق الأحمر!';
+        title.className = 'text-3xl sm:text-4xl font-black text-red-400 mt-1';
+        subtitle.textContent = 'أكمل المسار المتصل من الأعلى إلى الأسفل ببراعة!';
+      } else {
+        title.textContent = 'فاز الفريق الأخضر!';
+        title.className = 'text-3xl sm:text-4xl font-black text-green-400 mt-1';
+        subtitle.textContent = 'أكمل المسار المتصل من اليمين إلى اليسار ببراعة!';
+      }
+
+      launchConfetti(team);
+      const winModal = document.getElementById('winModal');
+      winModal.classList.remove('hidden');
+      winModal.classList.add('flex');
+    }
+
+    function closeWinModal() {
+      const winModal = document.getElementById('winModal');
+      winModal.classList.add('hidden');
+      winModal.classList.remove('flex');
+    }
+
+    function openHelpModal() {
+      const helpModal = document.getElementById('helpModal');
+      helpModal.classList.remove('hidden');
+      helpModal.classList.add('flex');
+    }
+
+    function closeHelpModal() {
+      const helpModal = document.getElementById('helpModal');
+      helpModal.classList.add('hidden');
+      helpModal.classList.remove('flex');
+    }
+
+    // إعادة ضبط اللعبة وبدء لوحة أو جولة جديدة
+    function resetGame(incrementRound) {
+      closeWinModal();
+      closeQuestionModal();
+      if (incrementRound) {
+        roundNumber++;
+      } else {
+        redScore = 0;
+        greenScore = 0;
+        roundNumber = 1;
+      }
+      currentTurn = 'red';
+      initBoard();
+      updateHeaderUI();
+    }
+
+    // تأثير قصاصات الاحتفال عند الفوز
+    function launchConfetti(team) {
+      const colors = team === 'red'
+        ? ['#ef4444', '#f87171', '#fbbf24', '#ffffff']
+        : ['#22c55e', '#4ade80', '#fbbf24', '#ffffff'];
+
+      for (let i = 0; i < 45; i++) {
+        const piece = document.createElement('div');
+        piece.className = 'confetti-piece';
+        piece.style.left = Math.random() * 100 + 'vw';
+        piece.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+        piece.style.animationDuration = (Math.random() * 2 + 2) + 's';
+        piece.style.borderRadius = Math.random() > 0.5 ? '50%' : '2px';
+        document.body.appendChild(piece);
+
+        setTimeout(() => piece.remove(), 4200);
+      }
+    }
+  </script>
+</body>
+</html>
